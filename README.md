@@ -23,7 +23,7 @@ Depends only on `stock`. No core changes.
 
 ## Sample data
 
-There is no demo data in the module, so create these by hand:
+To try it you need:
 
 - Products Rice and Milk, type Goods, with Track Inventory checked.
 - An internal location under the warehouse, for example WH/Store B.
