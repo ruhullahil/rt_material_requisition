@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_material_requisition_user,material.requisition.user,model_material_requisition,group_material_requisition_user,1,1,1,1
+access_material_requisition_line_user,material.requisition.line.user,model_material_requisition_line,group_material_requisition_user,1,1,1,1
+access_material_requisition_manager,material.requisition.manager,model_material_requisition,group_material_requisition_manager,1,1,1,1
+access_material_requisition_line_manager,material.requisition.line.manager,model_material_requisition_line,group_material_requisition_manager,1,1,1,1

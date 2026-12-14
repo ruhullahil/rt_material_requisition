@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Groups: shown in Settings > Users as "Material Requisition: User / Approver" -->
+    <record id="res_groups_privilege_material_requisition" model="res.groups.privilege">
+        <field name="name">Material Requisition</field>
+        <field name="category_id" ref="base.module_category_supply_chain"/>
+    </record>
+
+    <!-- Store staff: create and edit draft requests. -->
+    <record id="group_material_requisition_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_material_requisition"/>
+        <field name="implied_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+    </record>
+
+    <!-- Authorized managers: everything staff can do, plus approve. -->
+    <record id="group_material_requisition_manager" model="res.groups">
+        <field name="name">Approver</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_material_requisition"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_material_requisition_user'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+
+    <!-- Multi-company: users only see requests of their allowed companies. -->
+    <record id="material_requisition_rule_company" model="ir.rule">
+        <field name="name">Material Requisition multi-company</field>
+        <field name="model_id" ref="model_material_requisition"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="material_requisition_line_rule_company" model="ir.rule">
+        <field name="name">Material Requisition Line multi-company</field>
+        <field name="model_id" ref="model_material_requisition_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

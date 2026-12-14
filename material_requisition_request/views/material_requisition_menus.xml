@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="material_requisition_menu"
+        name="Material Requisitions"
+        parent="stock.menu_stock_warehouse_mgmt"
+        action="material_requisition_action"
+        groups="group_material_requisition_user"
+        sequence="5"/>
+</odoo>
