@@ -1,9 +1,9 @@
-from odoo import Command, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from markupsafe import Markup
 
-# Context marker set only by _action_approve. It is a Python object, so it
-# cannot be forged through RPC, where the context is plain JSON.
-_APPROVAL_TOKEN = object()
+from odoo import Command, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+APPROVAL_FIELDS = {'state', 'picking_id', 'approved_by_id', 'approved_date'}
 
 
 class MaterialRequisition(models.Model):
@@ -12,9 +12,6 @@ class MaterialRequisition(models.Model):
     _inherit = ['mail.thread']
     _order = 'id desc'
     _check_company_auto = True
-
-    # Fields that only the approval step may set.
-    _APPROVAL_FIELDS = {'state', 'picking_id', 'approved_by_id', 'approved_date'}
 
     name = fields.Char(string="Reference", required=True, readonly=True, copy=False, default='New')
     company_id = fields.Many2one(
@@ -26,82 +23,106 @@ class MaterialRequisition(models.Model):
     location_dest_id = fields.Many2one(
         'stock.location', string="Destination Location", required=True, tracking=True, check_company=True,
         domain="[('usage', '=', 'internal'), ('company_id', '=', company_id)]")
+    requisition_date = fields.Date(
+        string="Requisition Date", required=True, tracking=True, copy=False,
+        default=fields.Date.context_today)
+    reason = fields.Text(tracking=True)
     line_ids = fields.One2many('material.requisition.line', 'requisition_id', string="Products", copy=True)
     state = fields.Selection(
         [('draft', "Draft"), ('approved', "Approved")],
         default='draft', required=True, readonly=True, copy=False, tracking=True)
-    picking_id = fields.Many2one('stock.picking', string="Transfer", readonly=True, copy=False, check_company=True)
+    picking_id = fields.Many2one(
+        'stock.picking', string="Transfer", readonly=True, copy=False, check_company=True, tracking=True)
+    picking_count = fields.Integer(string="Transfers", compute='_compute_picking_count', store=True)
     approved_by_id = fields.Many2one('res.users', string="Approved By", readonly=True, copy=False)
     approved_date = fields.Datetime(readonly=True, copy=False)
 
+    @api.depends('line_ids.move_ids.picking_id')
+    def _compute_picking_count(self):
+        for requisition in self:
+            requisition.picking_count = len(requisition.line_ids.move_ids.picking_id)
+
+    @api.constrains('location_id', 'location_dest_id')
+    def _check_locations_different(self):
+        for requisition in self:
+            if requisition.location_id == requisition.location_dest_id:
+                raise ValidationError(self.env._("The source and destination locations must be different."))
+
     @api.model_create_multi
     def create(self, vals_list):
-        if any(
-            vals.get('state', 'draft') != 'draft' or any(vals.get(f) for f in self._APPROVAL_FIELDS - {'state'})
-            for vals in vals_list
-        ):
-            raise UserError(self.env._("A requisition is always created as a draft. Use the Approve button."))
         for vals in vals_list:
+            for field in APPROVAL_FIELDS:
+                vals.pop(field, None)
             if vals.get('name', 'New') == 'New':
                 company = self.env['res.company'].browse(vals.get('company_id')) or self.env.company
                 vals['name'] = self.env['ir.sequence'].with_company(company).next_by_code('material.requisition') or 'New'
-        return super().create(vals_list)
+        requisitions = super(MaterialRequisition, self.with_context(skip_line_log=True)).create(vals_list)
+        requisitions._check_has_lines()
+        return requisitions.with_context(skip_line_log=False)
 
     def write(self, vals):
-        if self.env.context.get('material_requisition_approval') is not _APPROVAL_TOKEN:
-            if self._APPROVAL_FIELDS & vals.keys():
-                raise UserError(self.env._("The status and the transfer are set by the Approve button only."))
-            if self.filtered(lambda r: r.state == 'approved') and vals.keys() - self._get_editable_fields_after_approval():
-                raise UserError(self.env._("An approved requisition cannot be modified."))
-        return super().write(vals)
+        if APPROVAL_FIELDS & vals.keys():
+            raise UserError(self.env._("The status and the transfer are set by the Approve button only."))
+        if any(r.state == 'approved' for r in self) and vals.keys() - {'message_main_attachment_id'}:
+            raise UserError(self.env._("An approved requisition cannot be modified."))
+        res = super().write(vals)
+        if 'line_ids' in vals:
+            self._check_has_lines()
+        return res
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_approved(self):
-        if self.filtered(lambda r: r.state == 'approved'):
+        if any(r.state == 'approved' for r in self):
             raise UserError(self.env._("An approved requisition cannot be deleted."))
+
+    def _check_has_lines(self):
+        for requisition in self:
+            if not requisition.line_ids:
+                raise ValidationError(self.env._("Add at least one product to the requisition."))
 
     def action_approve(self):
         if not self.env.user.has_group('material_requisition_request.group_material_requisition_manager'):
             raise AccessError(self.env._("Only material requisition approvers can approve requests."))
-        # Lock the rows and re-read them, so a double click or a second user
-        # approving at the same time cannot create a second transfer.
         self.lock_for_update()
         self.invalidate_recordset(['state', 'picking_id'])
         for requisition in self.filtered(lambda r: r.state == 'draft' and not r.picking_id):
-            requisition._check_approvable()
+            requisition._check_before_approve()
             picking = requisition._create_picking()
-            requisition.with_context(material_requisition_approval=_APPROVAL_TOKEN).write({
+            super(MaterialRequisition, requisition).write({
                 'state': 'approved',
                 'picking_id': picking.id,
                 'approved_by_id': self.env.user.id,
                 'approved_date': fields.Datetime.now(),
             })
-        if len(self) == 1:
-            return self.action_view_picking()
+            requisition.message_post(
+                body=Markup("%s %s") % (self.env._("Approved. Transfer created:"), picking._get_html_link()),
+                subtype_xmlid='mail.mt_note')
         return True
 
     def action_view_picking(self):
         self.ensure_one()
-        if not self.picking_id:
+        pickings = self.line_ids.move_ids.picking_id
+        if not pickings:
             return False
-        return {
+        action = {
             'type': 'ir.actions.act_window',
+            'name': self.env._("Transfers"),
             'res_model': 'stock.picking',
-            'res_id': self.picking_id.id,
-            'view_mode': 'form',
         }
+        if len(pickings) == 1:
+            action.update(res_id=pickings.id, view_mode='form')
+        else:
+            action.update(domain=[('id', 'in', pickings.ids)], view_mode='list,form')
+        return action
 
-    def _get_editable_fields_after_approval(self):
-        """Fields that may still change on an approved requisition: chatter
-        bookkeeping written by mail.thread, never business data."""
-        return {'message_main_attachment_id'}
-
-    def _check_approvable(self):
+    def _check_before_approve(self):
         self.ensure_one()
         if not self.line_ids:
             raise UserError(self.env._("Add at least one product before approving %s.", self.name))
         if any(line.quantity <= 0 for line in self.line_ids):
             raise UserError(self.env._("All quantities on %s must be positive.", self.name))
+        if self.location_id == self.location_dest_id:
+            raise UserError(self.env._("The source and destination locations must be different."))
         for location in self.location_id | self.location_dest_id:
             if location.usage != 'internal':
                 raise UserError(self.env._("%s is not an internal location.", location.display_name))
@@ -109,17 +130,12 @@ class MaterialRequisition(models.Model):
                 raise UserError(self.env._(
                     "%(location)s does not belong to %(company)s.",
                     location=location.display_name, company=self.company_id.name))
-        if self.location_id == self.location_dest_id:
-            raise UserError(self.env._("The source and destination locations must be different."))
 
     def _get_picking_type(self):
-        self.ensure_one()
-        picking_type = self.location_id.warehouse_id.int_type_id
-        if not picking_type:
-            picking_type = self.env['stock.picking.type'].search([
-                ('code', '=', 'internal'),
-                ('company_id', '=', self.company_id.id),
-            ], limit=1)
+        picking_type = self.location_id.warehouse_id.int_type_id or self.env['stock.picking.type'].search([
+            ('code', '=', 'internal'),
+            ('company_id', '=', self.company_id.id),
+        ], limit=1)
         if not picking_type:
             raise UserError(self.env._("No internal operation type exists for %s.", self.company_id.name))
         return picking_type
@@ -142,6 +158,5 @@ class MaterialRequisition(models.Model):
                 'company_id': self.company_id.id,
             }) for line in self.line_ids],
         })
-        # Confirm only: the transfer is left Waiting/Ready, never validated.
         picking.action_confirm()
         return picking
