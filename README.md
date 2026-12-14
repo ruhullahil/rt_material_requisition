@@ -30,18 +30,21 @@ I made separate groups instead of using Inventory Administrator for approval,
 since approving store requests and administering Inventory are different
 roles. The group is checked in `action_approve` too, not only on the button.
 
-## Request
+## Features
 
-Fields: company, source/destination location, requisition date, reason (own
-tab), product lines with quantity and unit.
-
-A request can't be saved without lines or with the same source and
-destination. Once approved, nothing on it can be changed or deleted, lines
-included. Chatter still works.
-
-Changes are tracked in the chatter: header fields (date, reason, locations,
-status), lines added/removed/changed with old and new values, the transfer
-created on approval and any backorder created later.
+- Material requisition with company, source and destination location,
+  requisition date and product lines (product, quantity, unit)
+- Reason tab to explain why the stock is needed
+- Draft / Approved status, approval only by the Approver group
+- On approval, an internal transfer is created and confirmed (not validated)
+- Transfers smart button showing the transfer and its backorders
+- Delivered and Pending quantity on each line
+- Delivered quantity can't go over the requested quantity, backorders included
+- Can't save without product lines or with the same source and destination
+- Approved requisitions and their lines are read-only and can't be deleted
+- Chatter log for header changes, lines added/changed/removed (old and new
+  values), the created transfer and backorders
+- Multi-company record rules
 
 ## Approval
 
