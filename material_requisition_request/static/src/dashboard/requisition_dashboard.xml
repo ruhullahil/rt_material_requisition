@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="material_requisition_request.RequisitionDashboard">
+        <div class="o_action o_mr_dashboard h-100 overflow-auto bg-view">
+            <div class="container-fluid py-4" t-if="state.data">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <h2 class="mb-0">Material Requisitions</h2>
+                    <button class="btn btn-secondary" t-on-click="() => this.load()">
+                        <i class="fa fa-refresh me-1"/>Refresh
+                    </button>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-4 col-xl-2" t-foreach="cards" t-as="card" t-key="card.key">
+                        <div class="card o_mr_card h-100 cursor-pointer" t-on-click="() => this.openCard(card)">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <span class="text-muted small text-uppercase" t-esc="card.label"/>
+                                    <i t-attf-class="fa {{card.icon}} {{card.color}}"/>
+                                </div>
+                                <div t-attf-class="fs-1 fw-bold {{card.color}}" t-esc="card.count"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0" t-esc="waitingTitle"/>
+                        <a href="#" class="small" t-on-click.prevent="openWaiting">View all</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div t-if="!state.data.waiting.length" class="text-muted p-4 text-center">
+                            Nothing waiting right now.
+                        </div>
+                        <table t-else="" class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Date</th>
+                                    <th>From</th>
+                                    <th>To</th>
+                                    <th>Requested By</th>
+                                    <th>Company</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="state.data.waiting" t-as="req" t-key="req.id"
+                                    class="cursor-pointer" t-on-click="() => this.openRequisition(req.id)">
+                                    <td class="fw-bold" t-esc="req.name"/>
+                                    <td t-esc="req.requisition_date"/>
+                                    <td t-esc="req.location_id[1]"/>
+                                    <td t-esc="req.location_dest_id[1]"/>
+                                    <td t-esc="req.create_uid[1]"/>
+                                    <td t-esc="req.company_id[1]"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

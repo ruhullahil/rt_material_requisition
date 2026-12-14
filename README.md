@@ -44,6 +44,13 @@ roles. The group is checked in `action_approve` too, not only on the button.
 - Approved requisitions and their lines are read-only and can't be deleted
 - Chatter log for header changes, lines added/changed/removed (old and new
   values), the created transfer and backorders
+- Own app in the main menu: Dashboard, and Operations with Material
+  Requisitions and Transfers (only transfers created from a requisition)
+- Dashboard with counts for
+  draft, approved, not delivered, partially delivered, fully delivered and my
+  requisitions. Approvers also get a list of requests waiting for approval,
+  staff see their own drafts there. Every card opens the matching list
+- Delivery status on each approved requisition, with filters and group by
 - Multi-company record rules
 
 ## Approval
@@ -85,7 +92,8 @@ allowed companies and can't mix in another company's locations or products.
 
 ## Testing the flow
 
-1. As staff: Inventory > Operations > Material Requisitions, create
+1. As staff: Material Requisition > Operations > Material
+   Requisitions, create
    WH/Stock -> WH/Store B with Rice 20 and Milk 50. No Approve button here.
 2. Try saving with no lines or with the same location on both sides, you
    should get an error.

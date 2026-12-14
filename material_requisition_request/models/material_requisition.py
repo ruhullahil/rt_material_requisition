@@ -34,6 +34,9 @@ class MaterialRequisition(models.Model):
     picking_id = fields.Many2one(
         'stock.picking', string="Transfer", readonly=True, copy=False, check_company=True, tracking=True)
     picking_count = fields.Integer(string="Transfers", compute='_compute_picking_count', store=True)
+    delivery_status = fields.Selection(
+        [('pending', "Not Delivered"), ('partial', "Partially Delivered"), ('done', "Fully Delivered")],
+        compute='_compute_delivery_status', store=True)
     approved_by_id = fields.Many2one('res.users', string="Approved By", readonly=True, copy=False)
     approved_date = fields.Datetime(readonly=True, copy=False)
 
@@ -41,6 +44,44 @@ class MaterialRequisition(models.Model):
     def _compute_picking_count(self):
         for requisition in self:
             requisition.picking_count = len(requisition.line_ids.move_ids.picking_id)
+
+    @api.depends('state', 'line_ids.quantity', 'line_ids.qty_delivered')
+    def _compute_delivery_status(self):
+        for requisition in self:
+            lines = requisition.line_ids
+            if requisition.state != 'approved':
+                requisition.delivery_status = False
+            elif all(line.uom_id.compare(line.qty_delivered, line.quantity) >= 0 for line in lines):
+                requisition.delivery_status = 'done'
+            elif any(line.qty_delivered for line in lines):
+                requisition.delivery_status = 'partial'
+            else:
+                requisition.delivery_status = 'pending'
+
+    @api.model
+    def get_dashboard_data(self):
+        is_approver = self.env.user.has_group('material_requisition_request.group_material_requisition_manager')
+        domains = {
+            'draft': [('state', '=', 'draft')],
+            'approved': [('state', '=', 'approved')],
+            'pending': [('delivery_status', '=', 'pending')],
+            'partial': [('delivery_status', '=', 'partial')],
+            'done': [('delivery_status', '=', 'done')],
+            'mine': [('create_uid', '=', self.env.uid)],
+        }
+        counts = {key: self.search_count(domain) for key, domain in domains.items()}
+        waiting_domain = domains['draft'] if is_approver else domains['draft'] + domains['mine']
+        waiting = self.search_read(
+            waiting_domain,
+            ['name', 'requisition_date', 'location_id', 'location_dest_id', 'create_uid', 'company_id'],
+            order='requisition_date asc, id asc', limit=20)
+        return {
+            'is_approver': is_approver,
+            'counts': counts,
+            'domains': domains,
+            'waiting': waiting,
+            'waiting_domain': waiting_domain,
+        }
 
     @api.constrains('location_id', 'location_dest_id')
     def _check_locations_different(self):

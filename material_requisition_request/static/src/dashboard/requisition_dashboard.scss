@@ -1,0 +1,9 @@
+.o_mr_dashboard {
+    .o_mr_card {
+        transition: box-shadow 0.15s ease-in-out;
+
+        &:hover {
+            box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.1);
+        }
+    }
+}

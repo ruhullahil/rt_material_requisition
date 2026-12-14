@@ -16,5 +16,11 @@ transfer in standard Odoo Inventory.
         'views/material_requisition_views.xml',
         'views/material_requisition_menus.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'material_requisition_request/static/src/dashboard/*',
+        ],
+    },
+    'application': True,
     'license': 'LGPL-3',
 }

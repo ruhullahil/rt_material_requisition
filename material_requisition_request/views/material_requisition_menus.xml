@@ -1,9 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="material_requisition_dashboard_action" model="ir.actions.client">
+        <field name="name">Dashboard</field>
+        <field name="tag">material_requisition_dashboard</field>
+    </record>
+
+    <record id="material_requisition_picking_action" model="ir.actions.act_window">
+        <field name="name">Transfers</field>
+        <field name="res_model">stock.picking</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('move_ids.requisition_line_id', '!=', False)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No transfers yet</p>
+            <p>Transfers are created when a material requisition is approved.</p>
+        </field>
+    </record>
+
+    <menuitem id="material_requisition_root"
+        name="Material Requisition"
+        web_icon="material_requisition_request,static/description/icon.png"
+        groups="group_material_requisition_user"
+        sequence="31"/>
+
+    <menuitem id="material_requisition_dashboard_menu"
+        name="Dashboard"
+        parent="material_requisition_root"
+        action="material_requisition_dashboard_action"
+        sequence="1"/>
+
+    <menuitem id="material_requisition_operations_menu"
+        name="Operations"
+        parent="material_requisition_root"
+        sequence="10"/>
+
     <menuitem id="material_requisition_menu"
         name="Material Requisitions"
-        parent="stock.menu_stock_warehouse_mgmt"
+        parent="material_requisition_operations_menu"
         action="material_requisition_action"
-        groups="group_material_requisition_user"
-        sequence="5"/>
+        sequence="1"/>
+
+    <menuitem id="material_requisition_picking_menu"
+        name="Transfers"
+        parent="material_requisition_operations_menu"
+        action="material_requisition_picking_action"
+        sequence="2"/>
 </odoo>

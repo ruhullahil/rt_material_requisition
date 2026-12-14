@@ -13,6 +13,9 @@
                 <field name="picking_id" optional="show"/>
                 <field name="approved_by_id" optional="hide"/>
                 <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'approved'"/>
+                <field name="delivery_status" widget="badge" optional="show"
+                    decoration-danger="delivery_status == 'pending'" decoration-warning="delivery_status == 'partial'"
+                    decoration-success="delivery_status == 'done'"/>
             </list>
         </field>
     </record>
@@ -47,6 +50,7 @@
                             <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
                             <field name="approved_by_id" invisible="state != 'approved'"/>
                             <field name="approved_date" invisible="state != 'approved'"/>
+                            <field name="delivery_status" invisible="state != 'approved'"/>
                             <field name="picking_id" invisible="not picking_id"/>
                         </group>
                     </group>
@@ -85,9 +89,16 @@
                 <filter string="Draft" name="draft" domain="[('state', '=', 'draft')]"/>
                 <filter string="Approved" name="approved" domain="[('state', '=', 'approved')]"/>
                 <separator/>
+                <filter string="Not Delivered" name="not_delivered" domain="[('delivery_status', '=', 'pending')]"/>
+                <filter string="Partially Delivered" name="partially_delivered" domain="[('delivery_status', '=', 'partial')]"/>
+                <filter string="Fully Delivered" name="fully_delivered" domain="[('delivery_status', '=', 'done')]"/>
+                <separator/>
+                <filter string="My Requisitions" name="my_requisitions" domain="[('create_uid', '=', uid)]"/>
+                <separator/>
                 <filter string="Requisition Date" name="filter_requisition_date" date="requisition_date"/>
                 <group>
                     <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Delivery Status" name="group_delivery_status" context="{'group_by': 'delivery_status'}"/>
                     <filter string="Company" name="group_company" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
                     <filter string="Source Location" name="group_location" context="{'group_by': 'location_id'}"/>
                     <filter string="Requisition Date" name="group_requisition_date" context="{'group_by': 'requisition_date'}"/>
