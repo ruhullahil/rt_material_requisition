@@ -21,18 +21,6 @@ Depends only on `stock`. No core changes.
 3. Turn on Storage Locations (Inventory > Configuration > Settings), otherwise
    you can't create the store locations.
 
-## Sample data
-
-To try it you need:
-
-- Products Rice and Milk, type Goods, with Track Inventory checked.
-- An internal location under the warehouse, for example WH/Store B.
-- A staff user with Material Requisition = User and a manager with
-  Material Requisition = Approver (Settings > Users, Supply Chain section).
-  Both groups include Inventory User. Admin is an Approver already.
-- For the multi-company test, a second company (Odoo creates its warehouse)
-  and users limited to one company each.
-
 ## Groups
 
 - User: create, edit and delete draft requests
